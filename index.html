@@ -44,6 +44,9 @@ footer{text-align:center;padding:20px;font-size:.85rem}
 <h3>Mes sujets</h3><div id="list"></div>
 <h3>Likes et commentaires partagés (Supabase, facultatif)</h3>
 <input id="db" placeholder="URL du projet : https://xxxx.supabase.co"><input id="dk" placeholder="Clé publique (anon public ou publishable)"><button onclick="saveDb()">Enregistrer</button>
+<h3>Modérer les commentaires</h3>
+<input id="ac" type="password" placeholder="Code de modération (celui choisi dans le SQL)"><button onclick="saveCode()">Enregistrer le code</button>
+<div id="cmlist"></div>
 <h3>Fichiers du site</h3>
 <input id="fp" placeholder="ex : data/articles.json"><button onclick="openF()">Ouvrir</button>
 <textarea id="fx" rows="6"></textarea><button onclick="saveF()">Enregistrer le fichier</button>
@@ -75,7 +78,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 let Q='',op=new Set(),C={};
 const hit=a=>!Q||norm(a.title+' '+a.text+' '+a.cat).includes(Q);
 const tg=(id,o)=>{if(!Q)o?op.add(id):op.delete(id)};
-async function loadComments(){C={};if(db()){try{(await(await fetch(db()+'/rest/v1/comments?select=article,name,msg,created_at&order=created_at.asc',{headers:H()})).json()).forEach(r=>(C[r.article]??=[]).push({n:r.name,m:r.msg,d:Date.parse(r.created_at)}))}catch{}}}
+async function loadComments(){C={};if(db()){try{(await(await fetch(db()+'/rest/v1/comments?select=id,article,name,msg,created_at&order=created_at.asc',{headers:H()})).json()).forEach(r=>(C[r.article]??=[]).push({i:r.id,n:r.name,m:r.msg,d:Date.parse(r.created_at)}))}catch{}}}
 const cmList=id=>(C[id]||[]).slice().sort((a,b)=>a.d-b.d);
 function cmHtml(id){const l=cmList(id);
   return `<h4>💬 Commentaires (${l.length})</h4>`+(l.map(c=>`<div class="cmt"><b>${e(c.n)}</b> <small>${new Date(c.d).toLocaleDateString('fr-FR')}</small><br>${e(c.m)}</div>`).join('')||'<em>Soyez le premier à commenter.</em>')}
@@ -89,9 +92,9 @@ async function postCm(btn){
   const c={n:n.slice(0,30),m:m.slice(0,500),d:Date.now()};
   btn.disabled=true;
   try{
-    const r=await fetch(`${db()}/rest/v1/comments`,{method:'POST',headers:{...H(),Prefer:'return=minimal'},body:JSON.stringify({article:id,name:c.n,msg:c.m})});
+    const r=await fetch(`${db()}/rest/v1/comments`,{method:'POST',headers:{...H(),Prefer:'return=representation'},body:JSON.stringify({article:id,name:c.n,msg:c.m})});
     if(!r.ok)throw 0;
-    (C[id]??=[]).push(c);
+    c.i=(await r.json())[0]?.id;(C[id]??=[]).push(c);
     localStorage.lastCm=Date.now();localStorage.cpseudo=n;
     document.querySelectorAll(`.cm[data-id="${id}"]`).forEach(x=>{x.querySelector('.cl').innerHTML=cmHtml(id)});
     w.querySelector('.ct').value=''
@@ -125,7 +128,7 @@ async function adminInit(){
   $('#login').style.display=S?'none':'block';$('#panel').style.display=S?'block':'none';
   if(!S){$('#repo').value=guess;return}
   try{const f=await api(P);if(f){D=JSON.parse(ub64(f.content));D.config??={db:''};D.articles??=[]}
-    await loadLikes();await loadComments();render();list();$('#db').value=D.config.db||'';$('#dk').value=D.config.key||''}catch(er){say('Erreur : '+er.message)}}
+    await loadLikes();await loadComments();render();list();cmAdmin();$('#ac').value=localStorage.acode||'';$('#db').value=D.config.db||'';$('#dk').value=D.config.key||''}catch(er){say('Erreur : '+er.message)}}
 async function login(){
   S={repo:$('#repo').value.trim(),token:$('#tok').value.trim()};
   const r=await fetch('https://api.github.com/repos/'+S.repo,{headers:{Authorization:'Bearer '+S.token}});
@@ -148,8 +151,22 @@ async function publish(){
 function list(){$('#list').innerHTML=D.articles.map(a=>`<div>${e(a.title)} <small>(${a.cat})</small> <button onclick="ed('${a.id}')">Modifier</button> <button onclick="del('${a.id}')">Supprimer</button></div>`).join('')||'<em>Aucun sujet.</em>'}
 function ed(id){const a=D.articles.find(k=>k.id==id);edit=id;$('#t').value=a.title;$('#c').value=a.cat;$('#x').value=a.text;$('#pub').textContent='Enregistrer les modifs';scrollTo(0,$('#admin').offsetTop)}
 async function del(id){if(!confirm('Supprimer ce sujet ?'))return;D.articles=D.articles.filter(a=>a.id!=id);try{await save('Suppression');say('Supprimé.')}catch(er){say('Erreur : '+er.message)}}
+function cmAdmin(){
+  const all=Object.entries(C).flatMap(([a,l])=>l.map(c=>({...c,a}))).sort((x,y)=>y.d-x.d);
+  $('#cmlist').innerHTML=all.map(c=>`<div class="cmt"><b>${e(c.n)}</b> sur « ${e((D.articles.find(k=>k.id==c.a)||{}).title||c.a)} » <small>${new Date(c.d).toLocaleString('fr-FR')}</small><br>${e(c.m)}<br>${c.i?`<button onclick="delCm(${c.i})">Supprimer</button>`:''}</div>`).join('')||'<em>Aucun commentaire.</em>'}
+function saveCode(){localStorage.acode=$('#ac').value.trim();say('✅ Code enregistré sur cet appareil.')}
+async function delCm(id){
+  if(!confirm('Supprimer ce commentaire ?'))return;
+  const code=localStorage.acode||'';
+  if(!code)return say('Entrez d’abord le code de modération.');
+  try{
+    const r=await fetch(`${db()}/rest/v1/rpc/delete_comment`,{method:'POST',headers:H(),body:JSON.stringify({cid:id,code})});
+    if(!r.ok||(await r.json())!==true)return say('Code incorrect ou erreur.');
+    for(const a in C)C[a]=C[a].filter(c=>c.i!=id);
+    render();cmAdmin();say('✅ Commentaire supprimé.')
+  }catch{say('Erreur lors de la suppression.')}}
 function clearForm(){edit=null;['t','x','i'].forEach(k=>$('#'+k).value='');$('#pub').textContent='Publier'}
-async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');D.config.key=$('#dk').value.trim();try{await save('Config likes');await loadLikes();await loadComments();render();say('✅ Likes et commentaires activés.')}catch(er){say('Erreur : '+er.message)}}
+async function saveDb(){D.config.db=$('#db').value.trim().replace(/\/$/,'');D.config.key=$('#dk').value.trim();try{await save('Config likes');await loadLikes();await loadComments();render();cmAdmin();say('✅ Likes et commentaires activés.')}catch(er){say('Erreur : '+er.message)}}
 async function openF(){try{const f=await api($('#fp').value.trim());if(!f)return say('Fichier absent : il sera créé à l’enregistrement.');$('#fx').value=ub64(f.content);say('')}catch(er){say('Erreur : '+er.message)}}
 async function saveF(){try{const p=$('#fp').value.trim();await put(p,b64($('#fx').value),'Édition '+p);say('✅ Fichier enregistré.')}catch(er){say('Erreur : '+er.message)}}
 async function upF(inp){const f=inp.files[0];if(!f)return;
