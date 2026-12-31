@@ -5,6 +5,14 @@
  },
  "articles": [
   {
+   "id": "myc7u14f",
+   "date": "2026-12-31",
+   "title": "La magie chimique des flammes multicolores",
+   "cat": "chimie",
+   "text": "Si le feu est naturellement orangé, l’ajout de sels métalliques permet de le teinter en vert (cuivre), rouge (strontium) ou violet (potassium), comme dans les feux d’artifice.\nAttention toutefois dans votre cheminée : des flammes vertes imprévues signalent souvent la combustion de bois traité, peint ou de plastiques aux fumées toxiques — un spectacle à réserver uniquement au plein air !",
+   "img": "images/myc7u14f-1798760962448.jpg"
+  },
+  {
    "id": "myc7h646",
    "date": "2026-12-31",
    "title": "Le robot serpent",
