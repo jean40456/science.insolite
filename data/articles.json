@@ -5,6 +5,14 @@
  },
  "articles": [
   {
+   "id": "myc7h646",
+   "date": "2026-12-31",
+   "title": "Le robot serpent",
+   "cat": "tecno",
+   "text": "Les robots mous et animaux. Des robots-serpents capables de creuser dans le sable pour des missions de sauvetage, ou des cafards cyborgs télécommandés pour explorer les décombres.",
+   "img": "images/myc7h646-1798760362225.jpg"
+  },
+  {
    "id": "myc7gaio",
    "date": "2026-12-31",
    "title": "La fourchette connectés",
