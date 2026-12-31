@@ -5,6 +5,14 @@
  },
  "articles": [
   {
+   "id": "myc7gaio",
+   "date": "2026-12-31",
+   "title": "La fourchette connectés",
+   "cat": "tecno",
+   "text": "Les objets connectés inutiles. Des fourchettes qui vibrent si l'on mange trop vite aux presse-agrume connectés en Wi-Fi",
+   "img": "images/myc7gaio-1798760321398.jpg"
+  },
+  {
    "id": "mxk77o4s",
    "date": "2026-12-12",
    "title": "L'oignon vous attaque chimiquement.",
